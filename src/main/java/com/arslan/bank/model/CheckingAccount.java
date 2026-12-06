@@ -2,6 +2,7 @@ package com.arslan.bank.model;
 
 import com.arslan.bank.exception.InsufficientFundsException;
 import com.arslan.bank.exception.InvalidAmountException;
+import com.arslan.bank.interest.InterestPolicy;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -14,8 +15,9 @@ public class CheckingAccount extends Account {
 
     private final BigDecimal overdraftLimit;
 
-    public CheckingAccount(String accountNumber, Customer owner, BigDecimal overdraftLimit) {
-        super(accountNumber, owner);
+    public CheckingAccount(String accountNumber, Customer owner, BigDecimal overdraftLimit,
+                           InterestPolicy interestPolicy) {
+        super(accountNumber, owner, interestPolicy);
         if (overdraftLimit == null || overdraftLimit.signum() < 0) {
             throw new InvalidAmountException("Ek hesap limiti negatif ya da boş olamaz");
         }

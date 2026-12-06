@@ -21,8 +21,10 @@ mvn test
 ```
 src/main/java/com/arslan/bank
 ├── exception   # BankException ve ondan türeyen özel exception'lar
+├── interest    # InterestPolicy (Strategy) ve FixedRateInterestPolicy
 └── model       # Customer, Account (Checking / Savings), Transaction
 src/test/java/com/arslan/bank
+├── interest    # Faiz hesaplama testleri
 └── model       # Hesap ve müşteri davranış testleri
 ```
 
@@ -32,5 +34,8 @@ src/test/java/com/arslan/bank
 |------------|-------------|--------------------|
 | Vadesiz (`CheckingAccount`) | Ek hesap limiti kadar | Yok |
 | Tasarruf (`SavingsAccount`) | İzin verilmez | Ayda en fazla 3 çekim |
+
+Aylık faiz, hesaba verilen `InterestPolicy` ile hesaplanır; eksi bakiyeye faiz verilmez
+ve her ay için yalnızca bir kez uygulanabilir.
 
 Tarihe bağlı her metot tarihi parametre olarak alır; sistem saati okunmaz.

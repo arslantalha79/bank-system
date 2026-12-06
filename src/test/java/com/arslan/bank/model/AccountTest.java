@@ -1,8 +1,11 @@
 package com.arslan.bank.model;
 
 import com.arslan.bank.exception.AccountFrozenException;
+import com.arslan.bank.exception.InterestAlreadyAppliedException;
 import com.arslan.bank.exception.InvalidAmountException;
 import com.arslan.bank.exception.ValidationException;
+import com.arslan.bank.interest.FixedRateInterestPolicy;
+import com.arslan.bank.interest.InterestPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -17,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Tüm hesap türlerinde ortak olan davranışlar (Account taban sınıfı). */
 class AccountTest {
 
+    private static final InterestPolicy ONE_PERCENT = new FixedRateInterestPolicy(new BigDecimal("0.01"));
     private static final LocalDate DAY = LocalDate.of(2026, 12, 1);
 
     private Customer owner;
@@ -25,7 +29,7 @@ class AccountTest {
     @BeforeEach
     void setUp() {
         owner = new Customer("C1", "Ömer Talha Arslan");
-        account = new SavingsAccount("TR-001", owner);
+        account = new SavingsAccount("TR-001", owner, ONE_PERCENT);
     }
 
     @Test
@@ -36,12 +40,17 @@ class AccountTest {
 
     @Test
     void rejectsBlankAccountNumber() {
-        assertThrows(ValidationException.class, () -> new SavingsAccount(" ", owner));
+        assertThrows(ValidationException.class, () -> new SavingsAccount(" ", owner, ONE_PERCENT));
     }
 
     @Test
     void rejectsMissingOwner() {
-        assertThrows(ValidationException.class, () -> new SavingsAccount("TR-002", null));
+        assertThrows(ValidationException.class, () -> new SavingsAccount("TR-002", null, ONE_PERCENT));
+    }
+
+    @Test
+    void rejectsMissingInterestPolicy() {
+        assertThrows(ValidationException.class, () -> new SavingsAccount("TR-003", owner, null));
     }
 
     @Test
@@ -139,5 +148,76 @@ class AccountTest {
         List<Transaction> history = account.getTransactionHistory();
 
         assertThrows(UnsupportedOperationException.class, history::clear);
+    }
+
+    @Test
+    void applyMonthlyInterestAddsInterestToBalance() {
+        account.deposit(new BigDecimal("1000"), DAY);
+
+        BigDecimal interest = account.applyMonthlyInterest(DAY);
+
+        assertEquals(new BigDecimal("10.00"), interest);
+        assertEquals(new BigDecimal("1010.00"), account.getBalance());
+    }
+
+    @Test
+    void applyMonthlyInterestRecordsInterestTransaction() {
+        account.deposit(new BigDecimal("1000"), DAY);
+
+        account.applyMonthlyInterest(DAY.plusDays(29));
+
+        Transaction last = account.getTransactionHistory().get(1);
+        assertEquals(TransactionType.INTEREST, last.getType());
+        assertEquals(new BigDecimal("10.00"), last.getAmount());
+        assertEquals(DAY.plusDays(29), last.getDate());
+    }
+
+    @Test
+    void zeroInterestLeavesBalanceAndHistoryUnchanged() {
+        BigDecimal interest = account.applyMonthlyInterest(DAY);
+
+        assertEquals(new BigDecimal("0.00"), interest);
+        assertTrue(account.getTransactionHistory().isEmpty());
+    }
+
+    @Test
+    void applyingInterestTwiceInSameMonthIsRejected() {
+        account.deposit(new BigDecimal("1000"), DAY);
+        account.applyMonthlyInterest(DAY);
+
+        assertThrows(InterestAlreadyAppliedException.class,
+                () -> account.applyMonthlyInterest(DAY.plusDays(15)));
+    }
+
+    @Test
+    void applyingInterestForEarlierMonthIsRejected() {
+        account.deposit(new BigDecimal("1000"), DAY);
+        account.applyMonthlyInterest(DAY);
+
+        assertThrows(InterestAlreadyAppliedException.class,
+                () -> account.applyMonthlyInterest(DAY.minusMonths(1)));
+    }
+
+    @Test
+    void interestCanBeAppliedAgainInFollowingMonth() {
+        account.deposit(new BigDecimal("1000"), DAY);
+        account.applyMonthlyInterest(DAY);
+
+        account.applyMonthlyInterest(DAY.plusMonths(1));
+
+        assertEquals(new BigDecimal("1020.10"), account.getBalance());
+    }
+
+    @Test
+    void applyingInterestToFrozenAccountIsRejected() {
+        account.deposit(new BigDecimal("1000"), DAY);
+        account.freeze();
+
+        assertThrows(AccountFrozenException.class, () -> account.applyMonthlyInterest(DAY));
+    }
+
+    @Test
+    void applyingInterestWithoutDateIsRejected() {
+        assertThrows(ValidationException.class, () -> account.applyMonthlyInterest(null));
     }
 }

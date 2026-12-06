@@ -2,6 +2,8 @@ package com.arslan.bank.model;
 
 import com.arslan.bank.exception.InsufficientFundsException;
 import com.arslan.bank.exception.InvalidAmountException;
+import com.arslan.bank.interest.FixedRateInterestPolicy;
+import com.arslan.bank.interest.InterestPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -14,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class CheckingAccountTest {
 
+    private static final InterestPolicy ONE_PERCENT = new FixedRateInterestPolicy(new BigDecimal("0.01"));
     private static final LocalDate DAY = LocalDate.of(2026, 12, 1);
 
     private Customer owner;
@@ -22,7 +25,7 @@ class CheckingAccountTest {
     @BeforeEach
     void setUp() {
         owner = new Customer("C1", "Ömer Talha Arslan");
-        account = new CheckingAccount("TR-100", owner, new BigDecimal("500"));
+        account = new CheckingAccount("TR-100", owner, new BigDecimal("500"), ONE_PERCENT);
         account.deposit(new BigDecimal("1000"), DAY);
     }
 
@@ -65,12 +68,22 @@ class CheckingAccountTest {
     @Test
     void negativeOverdraftLimitIsRejected() {
         assertThrows(InvalidAmountException.class,
-                () -> new CheckingAccount("TR-101", owner, new BigDecimal("-1")));
+                () -> new CheckingAccount("TR-101", owner, new BigDecimal("-1"), ONE_PERCENT));
     }
 
     @Test
     void missingOverdraftLimitIsRejected() {
         assertThrows(InvalidAmountException.class,
-                () -> new CheckingAccount("TR-102", owner, null));
+                () -> new CheckingAccount("TR-102", owner, null, ONE_PERCENT));
+    }
+
+    @Test
+    void overdrawnAccountEarnsNoInterest() {
+        account.withdraw(new BigDecimal("1200"), DAY);
+
+        BigDecimal interest = account.applyMonthlyInterest(DAY);
+
+        assertEquals(new BigDecimal("0.00"), interest);
+        assertEquals(new BigDecimal("-200.00"), account.getBalance());
     }
 }

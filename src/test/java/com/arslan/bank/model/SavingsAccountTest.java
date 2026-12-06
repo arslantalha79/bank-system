@@ -2,6 +2,8 @@ package com.arslan.bank.model;
 
 import com.arslan.bank.exception.InsufficientFundsException;
 import com.arslan.bank.exception.WithdrawalLimitExceededException;
+import com.arslan.bank.interest.FixedRateInterestPolicy;
+import com.arslan.bank.interest.InterestPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -13,13 +15,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class SavingsAccountTest {
 
+    private static final InterestPolicy ONE_PERCENT = new FixedRateInterestPolicy(new BigDecimal("0.01"));
     private static final LocalDate DECEMBER_1 = LocalDate.of(2026, 12, 1);
 
     private SavingsAccount account;
 
     @BeforeEach
     void setUp() {
-        account = new SavingsAccount("TR-200", new Customer("C1", "Ömer Talha Arslan"));
+        account = new SavingsAccount("TR-200", new Customer("C1", "Ömer Talha Arslan"), ONE_PERCENT);
         account.deposit(new BigDecimal("1000"), DECEMBER_1);
     }
 

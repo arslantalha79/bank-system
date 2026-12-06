@@ -1,11 +1,15 @@
 package com.arslan.bank.model;
 
 import com.arslan.bank.exception.AccountFrozenException;
+import com.arslan.bank.exception.InterestAlreadyAppliedException;
 import com.arslan.bank.exception.InvalidAmountException;
 import com.arslan.bank.exception.ValidationException;
+import com.arslan.bank.interest.InterestPolicy;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,6 +21,9 @@ import java.util.List;
  * sabitler; alt sınıflar yalnızca {@link #checkWithdrawalRules(BigDecimal, LocalDate)}
  * adımını kendi kurallarıyla doldurur. Böylece yeni bir hesap türü eklemek mevcut
  * kodu değiştirmeyi gerektirmez (Open/Closed).
+ * <p>
+ * <b>Strategy:</b> aylık faiz hesabı dışarıdan verilen {@link InterestPolicy}'ye
+ * devredilir; hesap, faizin nasıl hesaplandığını bilmez.
  */
 public abstract class Account {
 
@@ -24,19 +31,25 @@ public abstract class Account {
 
     private final String accountNumber;
     private final Customer owner;
+    private final InterestPolicy interestPolicy;
     private final List<Transaction> transactions = new ArrayList<>();
     private BigDecimal balance = BigDecimal.ZERO.setScale(MONEY_SCALE);
     private AccountStatus status = AccountStatus.ACTIVE;
+    private YearMonth lastInterestMonth;
 
-    protected Account(String accountNumber, Customer owner) {
+    protected Account(String accountNumber, Customer owner, InterestPolicy interestPolicy) {
         if (accountNumber == null || accountNumber.isBlank()) {
             throw new ValidationException("Hesap numarası boş olamaz");
         }
         if (owner == null) {
             throw new ValidationException("Hesap sahibi boş olamaz");
         }
+        if (interestPolicy == null) {
+            throw new ValidationException("Faiz politikası boş olamaz");
+        }
         this.accountNumber = accountNumber.trim();
         this.owner = owner;
+        this.interestPolicy = interestPolicy;
     }
 
     /** Hesaba para yatırır. */
@@ -56,6 +69,28 @@ public abstract class Account {
         checkWithdrawalRules(validAmount, validDate);
         balance = balance.subtract(validAmount);
         record(TransactionType.WITHDRAWAL, validAmount, validDate);
+    }
+
+    /**
+     * Verilen tarihin ayı için aylık faizi uygular ve uygulanan faiz tutarını döndürür.
+     * Her ay için en fazla bir kez uygulanabilir; ayların sırası geriye gidemez.
+     * Faiz sıfır çıkarsa bakiye değişmez ve işlem kaydı oluşturulmaz.
+     */
+    public final BigDecimal applyMonthlyInterest(LocalDate date) {
+        ensureActive();
+        YearMonth month = YearMonth.from(requireDate(date));
+        if (lastInterestMonth != null && !month.isAfter(lastInterestMonth)) {
+            throw new InterestAlreadyAppliedException(
+                    "Faiz en son " + lastInterestMonth + " için uygulandı; " + month + " için uygulanamaz");
+        }
+        BigDecimal interest = interestPolicy.calculateMonthlyInterest(balance)
+                .setScale(MONEY_SCALE, RoundingMode.HALF_EVEN);
+        lastInterestMonth = month;
+        if (interest.signum() > 0) {
+            balance = balance.add(interest);
+            record(TransactionType.INTEREST, interest, date);
+        }
+        return interest;
     }
 
     /** Hesabı dondurur; dondurulmuş hesapta para hareketi yapılamaz. */
@@ -79,10 +114,10 @@ public abstract class Account {
 
     /** Verilen ay içinde yapılmış çekim sayısı. */
     protected final long countWithdrawalsInMonth(LocalDate date) {
+        YearMonth month = YearMonth.from(date);
         return transactions.stream()
                 .filter(t -> t.getType() == TransactionType.WITHDRAWAL)
-                .filter(t -> t.getDate().getYear() == date.getYear()
-                        && t.getDate().getMonth() == date.getMonth())
+                .filter(t -> YearMonth.from(t.getDate()).equals(month))
                 .count();
     }
 

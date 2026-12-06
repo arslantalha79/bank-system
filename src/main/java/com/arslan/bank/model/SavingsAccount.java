@@ -2,6 +2,7 @@ package com.arslan.bank.model;
 
 import com.arslan.bank.exception.InsufficientFundsException;
 import com.arslan.bank.exception.WithdrawalLimitExceededException;
+import com.arslan.bank.interest.InterestPolicy;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -14,8 +15,8 @@ public class SavingsAccount extends Account {
 
     public static final int MAX_MONTHLY_WITHDRAWALS = 3;
 
-    public SavingsAccount(String accountNumber, Customer owner) {
-        super(accountNumber, owner);
+    public SavingsAccount(String accountNumber, Customer owner, InterestPolicy interestPolicy) {
+        super(accountNumber, owner, interestPolicy);
     }
 
     @Override
