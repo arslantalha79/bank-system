@@ -1,0 +1,32 @@
+package com.arslan.bank.model;
+
+import com.arslan.bank.exception.InsufficientFundsException;
+import com.arslan.bank.exception.WithdrawalLimitExceededException;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+/**
+ * Tasarruf hesabı: bakiye eksiye düşemez ve aynı takvim ayında
+ * en fazla {@value #MAX_MONTHLY_WITHDRAWALS} çekim yapılabilir.
+ */
+public class SavingsAccount extends Account {
+
+    public static final int MAX_MONTHLY_WITHDRAWALS = 3;
+
+    public SavingsAccount(String accountNumber, Customer owner) {
+        super(accountNumber, owner);
+    }
+
+    @Override
+    protected void checkWithdrawalRules(BigDecimal amount, LocalDate date) {
+        if (countWithdrawalsInMonth(date) >= MAX_MONTHLY_WITHDRAWALS) {
+            throw new WithdrawalLimitExceededException(
+                    "Tasarruf hesabında aylık çekim sınırı (" + MAX_MONTHLY_WITHDRAWALS + ") aşıldı");
+        }
+        if (amount.compareTo(getBalance()) > 0) {
+            throw new InsufficientFundsException(
+                    "Tasarruf hesabı eksiye düşemez. İstenen: " + amount + ", bakiye: " + getBalance());
+        }
+    }
+}
