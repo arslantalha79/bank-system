@@ -79,7 +79,7 @@ public abstract class Account {
     public final BigDecimal applyMonthlyInterest(LocalDate date) {
         ensureActive();
         YearMonth month = YearMonth.from(requireDate(date));
-        if (lastInterestMonth != null && !month.isAfter(lastInterestMonth)) {
+        if (!isInterestDue(date)) {
             throw new InterestAlreadyAppliedException(
                     "Faiz en son " + lastInterestMonth + " için uygulandı; " + month + " için uygulanamaz");
         }
@@ -91,6 +91,12 @@ public abstract class Account {
             record(TransactionType.INTEREST, interest, date);
         }
         return interest;
+    }
+
+    /** Verilen tarihin ayı için henüz faiz uygulanmadıysa {@code true} döner. */
+    public final boolean isInterestDue(LocalDate date) {
+        YearMonth month = YearMonth.from(requireDate(date));
+        return lastInterestMonth == null || month.isAfter(lastInterestMonth);
     }
 
     /** Hesabı dondurur; dondurulmuş hesapta para hareketi yapılamaz. */

@@ -21,19 +21,25 @@ mvn test
 ```
 src/main/java/com/arslan/bank
 ├── exception   # BankException ve ondan türeyen özel exception'lar
+├── factory     # AccountFactory (Factory) ve hesap türü kuralları
 ├── interest    # InterestPolicy (Strategy) ve FixedRateInterestPolicy
-└── model       # Customer, Account (Checking / Savings), Transaction
+├── model       # Customer, Account (Checking / Savings), Transaction
+├── repository  # AccountRepository (Repository) ve bellek içi uygulaması
+└── service     # Bank (Facade) ve hesap numarası üretici
 src/test/java/com/arslan/bank
+├── factory     # Hesap üretimi ve tür bazlı oran testleri
 ├── interest    # Faiz hesaplama testleri
-└── model       # Hesap ve müşteri davranış testleri
+├── model       # Hesap ve müşteri davranış testleri
+├── repository  # Hesap deposu testleri
+└── service     # Banka işlemleri uçtan uca testleri
 ```
 
 ## Alan kuralları
 
-| Hesap türü | Eksi bakiye | Aylık çekim sınırı |
-|------------|-------------|--------------------|
-| Vadesiz (`CheckingAccount`) | Ek hesap limiti kadar | Yok |
-| Tasarruf (`SavingsAccount`) | İzin verilmez | Ayda en fazla 3 çekim |
+| Hesap türü | Eksi bakiye | Aylık çekim sınırı | Aylık faiz |
+|------------|-------------|--------------------|------------|
+| Vadesiz (`CheckingAccount`) | 1000 TL ek hesap limiti | Yok | %0,1 |
+| Tasarruf (`SavingsAccount`) | İzin verilmez | Ayda en fazla 3 çekim | %1,5 |
 
 Aylık faiz, hesaba verilen `InterestPolicy` ile hesaplanır; eksi bakiyeye faiz verilmez
 ve her ay için yalnızca bir kez uygulanabilir.

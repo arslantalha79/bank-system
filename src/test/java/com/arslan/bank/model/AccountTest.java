@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -219,5 +220,22 @@ class AccountTest {
     @Test
     void applyingInterestWithoutDateIsRejected() {
         assertThrows(ValidationException.class, () -> account.applyMonthlyInterest(null));
+    }
+
+    @Test
+    void interestIsDueForNewAccount() {
+        assertTrue(account.isInterestDue(DAY));
+    }
+
+    @Test
+    void interestIsNotDueAgainInSameMonth() {
+        account.applyMonthlyInterest(DAY);
+
+        assertFalse(account.isInterestDue(DAY.plusDays(10)));
+    }
+
+    @Test
+    void interestDueCheckWithoutDateIsRejected() {
+        assertThrows(ValidationException.class, () -> account.isInterestDue(null));
     }
 }
