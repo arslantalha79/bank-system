@@ -4,5 +4,7 @@ package com.arslan.bank.model;
 public enum TransactionType {
     DEPOSIT,
     WITHDRAWAL,
-    INTEREST
+    INTEREST,
+    TRANSFER_IN,
+    TRANSFER_OUT
 }

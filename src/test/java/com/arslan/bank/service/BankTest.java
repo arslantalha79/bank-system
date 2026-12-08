@@ -6,6 +6,7 @@ import com.arslan.bank.exception.CustomerNotFoundException;
 import com.arslan.bank.exception.DuplicateCustomerException;
 import com.arslan.bank.exception.InsufficientFundsException;
 import com.arslan.bank.exception.InterestAlreadyAppliedException;
+import com.arslan.bank.exception.InvalidTransferException;
 import com.arslan.bank.exception.ValidationException;
 import com.arslan.bank.factory.AccountType;
 import com.arslan.bank.factory.DefaultAccountFactory;
@@ -151,6 +152,57 @@ class BankTest {
     void withdrawFromUnknownAccountIsRejected() {
         assertThrows(AccountNotFoundException.class,
                 () -> bank.withdraw("TR-999999", BigDecimal.TEN, DAY));
+    }
+
+    // --- transfer ---
+
+    @Test
+    void transferThroughBankMovesMoney() {
+        String from = bank.openAccount("C1", AccountType.SAVINGS).getAccountNumber();
+        String to = bank.openAccount("C1", AccountType.CHECKING).getAccountNumber();
+        bank.deposit(from, new BigDecimal("500"), DAY);
+
+        bank.transfer(from, to, new BigDecimal("200"), DAY);
+
+        assertEquals(new BigDecimal("300.00"), bank.findAccount(from).getBalance());
+        assertEquals(new BigDecimal("200.00"), bank.findAccount(to).getBalance());
+    }
+
+    @Test
+    void transferBetweenDifferentCustomersIsAllowed() {
+        bank.registerCustomer("C2", "Diğer Müşteri");
+        String from = bank.openAccount("C1", AccountType.CHECKING).getAccountNumber();
+        String to = bank.openAccount("C2", AccountType.SAVINGS).getAccountNumber();
+
+        bank.transfer(from, to, new BigDecimal("100"), DAY);
+
+        assertEquals(new BigDecimal("100.00"), bank.findAccount(to).getBalance());
+    }
+
+    @Test
+    void transferFromUnknownAccountIsRejected() {
+        String to = bank.openAccount("C1", AccountType.CHECKING).getAccountNumber();
+
+        assertThrows(AccountNotFoundException.class,
+                () -> bank.transfer("TR-999999", to, BigDecimal.TEN, DAY));
+    }
+
+    @Test
+    void transferToUnknownAccountIsRejectedAndSourceKeepsMoney() {
+        String from = bank.openAccount("C1", AccountType.SAVINGS).getAccountNumber();
+        bank.deposit(from, new BigDecimal("500"), DAY);
+
+        assertThrows(AccountNotFoundException.class,
+                () -> bank.transfer(from, "TR-999999", BigDecimal.TEN, DAY));
+        assertEquals(new BigDecimal("500.00"), bank.findAccount(from).getBalance());
+    }
+
+    @Test
+    void transferToSameAccountThroughBankIsRejected() {
+        String number = bank.openAccount("C1", AccountType.CHECKING).getAccountNumber();
+
+        assertThrows(InvalidTransferException.class,
+                () -> bank.transfer(number, number, BigDecimal.TEN, DAY));
     }
 
     // --- işlem geçmişi ---

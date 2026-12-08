@@ -21,7 +21,7 @@ import java.util.Map;
 
 /**
  * <b>Facade:</b> bankanın dışarıya açılan tek giriş noktası. Müşteri ve hesap
- * işlemlerini hesap numarası üzerinden yürütür; hesap üretimini
+ * işlemlerini (transfer dahil) hesap numarası üzerinden yürütür; hesap üretimini
  * {@link AccountFactory}'ye, saklamayı {@link AccountRepository}'ye,
  * numara üretimini {@link AccountNumberGenerator}'a devreder.
  * Bağımlılıklar yapıcı metottan verilir (Dependency Injection), bu yüzden test edilebilir.
@@ -87,6 +87,13 @@ public class Bank {
 
     public void withdraw(String accountNumber, BigDecimal amount, LocalDate date) {
         findAccount(accountNumber).withdraw(amount, date);
+    }
+
+    /** İki hesap arasında para aktarır; kurallar kaynak hesabın türüne göre uygulanır. */
+    public void transfer(String fromAccountNumber, String toAccountNumber, BigDecimal amount, LocalDate date) {
+        Account from = findAccount(fromAccountNumber);
+        Account to = findAccount(toAccountNumber);
+        from.transferTo(to, amount, date);
     }
 
     public List<Transaction> getTransactionHistory(String accountNumber) {

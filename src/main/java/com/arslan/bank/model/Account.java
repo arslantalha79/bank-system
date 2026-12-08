@@ -3,6 +3,7 @@ package com.arslan.bank.model;
 import com.arslan.bank.exception.AccountFrozenException;
 import com.arslan.bank.exception.InterestAlreadyAppliedException;
 import com.arslan.bank.exception.InvalidAmountException;
+import com.arslan.bank.exception.InvalidTransferException;
 import com.arslan.bank.exception.ValidationException;
 import com.arslan.bank.interest.InterestPolicy;
 
@@ -16,9 +17,9 @@ import java.util.List;
 /**
  * Tüm hesap türlerinin ortak davranışı.
  * <p>
- * <b>Template Method:</b> {@link #withdraw(BigDecimal, LocalDate)} çekim akışını
+ * <b>Template Method:</b> para çıkışı (çekim ve giden transfer) akışını
  * (durum kontrolü → tutar doğrulama → türe özgü kural → bakiye güncelleme → kayıt)
- * sabitler; alt sınıflar yalnızca {@link #checkWithdrawalRules(BigDecimal, LocalDate)}
+ * tek bir yerde sabitler; alt sınıflar yalnızca {@link #checkWithdrawalRules(BigDecimal, LocalDate)}
  * adımını kendi kurallarıyla doldurur. Böylece yeni bir hesap türü eklemek mevcut
  * kodu değiştirmeyi gerektirmez (Open/Closed).
  * <p>
@@ -54,21 +55,29 @@ public abstract class Account {
 
     /** Hesaba para yatırır. */
     public final void deposit(BigDecimal amount, LocalDate date) {
-        ensureActive();
-        BigDecimal validAmount = validateAmount(amount);
-        LocalDate validDate = requireDate(date);
-        balance = balance.add(validAmount);
-        record(TransactionType.DEPOSIT, validAmount, validDate);
+        credit(amount, date, TransactionType.DEPOSIT, null);
     }
 
     /** Hesaptan para çeker. Akış sabittir, türe özgü kurallar alt sınıftadır. */
     public final void withdraw(BigDecimal amount, LocalDate date) {
-        ensureActive();
-        BigDecimal validAmount = validateAmount(amount);
-        LocalDate validDate = requireDate(date);
-        checkWithdrawalRules(validAmount, validDate);
-        balance = balance.subtract(validAmount);
-        record(TransactionType.WITHDRAWAL, validAmount, validDate);
+        debit(amount, date, TransactionType.WITHDRAWAL, null);
+    }
+
+    /**
+     * Bu hesaptan hedef hesaba para aktarır. Önce iki hesabın da işleme açık olduğu
+     * doğrulanır, sonra para çıkışı bu hesabın kurallarıyla yapılır; böylece transfer
+     * ya tamamen gerçekleşir ya da hiçbir hesap değişmez.
+     */
+    public final void transferTo(Account target, BigDecimal amount, LocalDate date) {
+        if (target == null) {
+            throw new ValidationException("Hedef hesap boş olamaz");
+        }
+        if (target == this) {
+            throw new InvalidTransferException("Bir hesaptan kendisine transfer yapılamaz: " + accountNumber);
+        }
+        target.ensureActive();
+        BigDecimal transferred = debit(amount, date, TransactionType.TRANSFER_OUT, target.accountNumber);
+        target.credit(transferred, date, TransactionType.TRANSFER_IN, accountNumber);
     }
 
     /**
@@ -88,7 +97,7 @@ public abstract class Account {
         lastInterestMonth = month;
         if (interest.signum() > 0) {
             balance = balance.add(interest);
-            record(TransactionType.INTEREST, interest, date);
+            record(TransactionType.INTEREST, interest, date, null);
         }
         return interest;
     }
@@ -118,13 +127,34 @@ public abstract class Account {
      */
     protected abstract void checkWithdrawalRules(BigDecimal amount, LocalDate date);
 
-    /** Verilen ay içinde yapılmış çekim sayısı. */
+    /** Verilen ay içinde yapılmış para çıkışı (çekim + giden transfer) sayısı. */
     protected final long countWithdrawalsInMonth(LocalDate date) {
         YearMonth month = YearMonth.from(date);
         return transactions.stream()
-                .filter(t -> t.getType() == TransactionType.WITHDRAWAL)
+                .filter(t -> t.getType() == TransactionType.WITHDRAWAL
+                        || t.getType() == TransactionType.TRANSFER_OUT)
                 .filter(t -> YearMonth.from(t.getDate()).equals(month))
                 .count();
+    }
+
+    /** Para girişi: durum, tutar ve tarih doğrulanır, bakiye artar, işlem kaydedilir. */
+    private void credit(BigDecimal amount, LocalDate date, TransactionType type, String counterparty) {
+        ensureActive();
+        BigDecimal validAmount = validateAmount(amount);
+        LocalDate validDate = requireDate(date);
+        balance = balance.add(validAmount);
+        record(type, validAmount, validDate, counterparty);
+    }
+
+    /** Para çıkışı şablonu; türe özgü kural adımı alt sınıfa bırakılır. Çekilen tutarı döndürür. */
+    private BigDecimal debit(BigDecimal amount, LocalDate date, TransactionType type, String counterparty) {
+        ensureActive();
+        BigDecimal validAmount = validateAmount(amount);
+        LocalDate validDate = requireDate(date);
+        checkWithdrawalRules(validAmount, validDate);
+        balance = balance.subtract(validAmount);
+        record(type, validAmount, validDate, counterparty);
+        return validAmount;
     }
 
     private void ensureActive() {
@@ -153,8 +183,8 @@ public abstract class Account {
         return date;
     }
 
-    private void record(TransactionType type, BigDecimal amount, LocalDate date) {
-        transactions.add(new Transaction(type, amount, date, balance));
+    private void record(TransactionType type, BigDecimal amount, LocalDate date, String counterparty) {
+        transactions.add(new Transaction(type, amount, date, balance, counterparty));
     }
 
     public String getAccountNumber() {

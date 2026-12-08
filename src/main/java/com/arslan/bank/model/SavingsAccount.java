@@ -9,7 +9,7 @@ import java.time.LocalDate;
 
 /**
  * Tasarruf hesabı: bakiye eksiye düşemez ve aynı takvim ayında
- * en fazla {@value #MAX_MONTHLY_WITHDRAWALS} çekim yapılabilir.
+ * en fazla {@value #MAX_MONTHLY_WITHDRAWALS} para çıkışı (çekim ya da giden transfer) yapılabilir.
  */
 public class SavingsAccount extends Account {
 

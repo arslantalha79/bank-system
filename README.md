@@ -41,6 +41,9 @@ src/test/java/com/arslan/bank
 | Vadesiz (`CheckingAccount`) | 1000 TL ek hesap limiti | Yok | %0,1 |
 | Tasarruf (`SavingsAccount`) | İzin verilmez | Ayda en fazla 3 çekim | %1,5 |
 
+Tasarruf hesabındaki aylık sınıra hem para çekimleri hem giden transferler sayılır.
+Transfer ya tamamen gerçekleşir ya da iki hesap da değişmeden kalır.
+
 Aylık faiz, hesaba verilen `InterestPolicy` ile hesaplanır; eksi bakiyeye faiz verilmez
 ve her ay için yalnızca bir kez uygulanabilir.
 
