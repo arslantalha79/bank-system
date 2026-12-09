@@ -34,6 +34,11 @@ src/test/java/com/arslan/bank
 └── service     # Banka işlemleri uçtan uca testleri
 ```
 
+## Tasarım
+
+Sınıf diyagramı, tasarım kalıpları, exception hiyerarşisi ve SOLID eşleşmesi için
+[docs/DESIGN.md](docs/DESIGN.md) dosyasına bakın.
+
 ## Alan kuralları
 
 | Hesap türü | Eksi bakiye | Aylık çekim sınırı | Aylık faiz |
